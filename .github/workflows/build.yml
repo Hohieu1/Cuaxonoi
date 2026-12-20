@@ -1,0 +1,35 @@
+name: Build CuaSoNoi
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Giai nen code
+        run: |
+          if [ -f CuaSoNoi.zip ]; then unzip -o -q CuaSoNoi.zip; fi
+          ls -la
+      - name: Cai XcodeGen
+        run: brew install xcodegen
+      - name: Tao project
+        run: xcodegen generate
+      - name: Build
+        run: |
+          xcodebuild -project CuaSoNoi.xcodeproj -target CuaSoNoi \
+            -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build > build.log 2>&1 || true
+          grep -E "error:|BUILD" build.log | head -n 40 || true
+          test -d build/Release-iphoneos/CuaSoNoi.app
+      - name: Dong goi IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/CuaSoNoi.app Payload/
+          zip -qry CuaSoNoi.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CuaSoNoi-ipa
+          path: CuaSoNoi.ipa
